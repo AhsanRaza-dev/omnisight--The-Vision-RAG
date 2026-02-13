@@ -1,0 +1,16 @@
+langchain
+langchain-huggingface
+huggingface_hub
+sentence-transformers
+langgraph
+unstructured[pdf]
+chromadb
+ragas
+python-dotenv
+streamlit
+langchain-community
+langchain-chroma
+pdf2image
+sec-edgar-downloader
+# pillow
+# torch
