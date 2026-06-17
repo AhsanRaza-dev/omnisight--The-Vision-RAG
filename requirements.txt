@@ -6,11 +6,13 @@ langgraph
 unstructured[pdf]
 chromadb
 ragas
+datasets
 python-dotenv
 streamlit
 langchain-community
 langchain-chroma
 pdf2image
 sec-edgar-downloader
-# pillow
-# torch
+rank-bm25
+pillow
+torch

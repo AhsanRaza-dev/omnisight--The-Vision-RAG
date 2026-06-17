@@ -1,0 +1,15 @@
+[theme]
+# OmniSight-RAG brand theme (dark, modern)
+base = "dark"
+primaryColor = "#7C5CFF"          # violet accent
+backgroundColor = "#0E1117"       # app background
+secondaryBackgroundColor = "#161B26"  # cards / sidebar
+textColor = "#E6E9F0"
+font = "sans serif"
+
+[server]
+maxUploadSize = 500               # allow large PDFs / filings (MB)
+runOnSave = true
+
+[browser]
+gatherUsageStats = false

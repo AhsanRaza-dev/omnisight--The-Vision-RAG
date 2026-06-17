@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Secrets / config
+.env
+
+# App runtime artifacts
+streamlit_run.log
+*.log
+
+# Vector store & ingested data (regenerated locally)
+chroma_db/
+data/
+
+# OS
+.DS_Store
+Thumbs.db
