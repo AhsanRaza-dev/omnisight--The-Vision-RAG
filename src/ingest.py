@@ -7,8 +7,10 @@ from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings, HuggingFaceEndpointEmbeddings
 from langchain_core.documents import Document
 from huggingface_hub import InferenceClient
-from unstructured.partition.pdf import partition_pdf
 from dotenv import load_dotenv
+# NOTE: `unstructured.partition.pdf` is imported lazily inside partition_document()
+# because it pulls in heavy optional deps (unstructured_inference, etc.). Keeping it
+# out of module scope lets the app, chat, and text/SEC ingestion run without them.
 
 load_dotenv()
 
@@ -16,7 +18,9 @@ load_dotenv()
 CHROMA_PATH = "chroma_db"
 DATA_PATH = "data"
 HF_EMBEDDING_MODEL = "BAAI/bge-m3"
-HF_VLM_MODEL = "Salesforce/blip-image-captioning-large"
+# Vision model for describing charts/tables/images. Override via env to use a
+# stronger VLM (e.g. a hosted Qwen2.5-VL endpoint) without code changes.
+HF_VLM_MODEL = os.getenv("OMNISIGHT_VLM_MODEL", "Salesforce/blip-image-captioning-large")
 
 def partition_document(pdf_path: str) -> dict:
     """
@@ -24,7 +28,17 @@ def partition_document(pdf_path: str) -> dict:
     Uses unstructured to extract elements.
     """
     print(f"Partitioning {pdf_path}...")
-    
+
+    try:
+        from unstructured.partition.pdf import partition_pdf
+    except Exception as e:
+        raise RuntimeError(
+            "PDF parsing needs the 'unstructured' PDF extras. Install them with:\n"
+            "    pip install \"unstructured[pdf]\" unstructured_inference\n"
+            "Tip: text-based filings (e.g. SEC .txt) ingest without these.\n"
+            f"(original import error: {e})"
+        )
+
     try:
         # Try hi_res first (needs poppler/tesseract)
         print("Attempting 'hi_res' strategy for tables/images...")
@@ -173,6 +187,17 @@ def ingest(file_path: str):
     else:
         raise ValueError(f"Unsupported file type: {file_ext}. Supported types: .pdf, .txt")
 
+    # Tag every chunk with a reliable basename source so the KB panel can group
+    # and delete by document, regardless of what the partitioner recorded.
+    source_name = os.path.basename(file_path)
+    image_chunks = 0
+    for d in processed_docs:
+        if d.metadata is None:
+            d.metadata = {}
+        d.metadata.setdefault("source", source_name)
+        if d.metadata.get("is_image_summary") or d.metadata.get("type") == "image_summary":
+            image_chunks += 1
+
     print(f"\n🔮 Ingesting {len(processed_docs)} documents into ChromaDB...")
     
     # Use LOCAL embeddings - much faster than API!
@@ -209,8 +234,16 @@ def ingest(file_path: str):
     # Add documents
     print(f"\n💾 Adding {len(processed_docs)} documents to vector store...")
     vectorstore.add_documents(documents=processed_docs)
-    
+
     print("✅ Ingestion complete!")
+
+    return {
+        "source": source_name,
+        "file_type": file_ext.lstrip("."),
+        "chunks": len(processed_docs),
+        "image_chunks": image_chunks,
+        "text_chunks": len(processed_docs) - image_chunks,
+    }
 
 if __name__ == "__main__":
     # Test run
